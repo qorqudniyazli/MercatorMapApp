@@ -1,0 +1,224 @@
+﻿<Window x:Class="MercatorMapApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MercatorMapApp.ViewModels"
+        Title="Mercator Xəritə - GPS Koordinat Seçici" 
+        Height="750" Width="1000"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <DropShadowEffect x:Key="TextGlow" Color="Black" BlurRadius="15" ShadowDepth="0"/>
+    </Window.Resources>
+
+    <!-- Əsas Grid -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- YUXARI PANEL -->
+        <Border Grid.Row="0" Background="#2C3E50" Padding="10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+
+                <ComboBox x:Name="LocationCombo" 
+          Width="150" Height="35" 
+          Margin="10,0,0,0"
+          FontSize="12"
+          SelectionChanged="LocationCombo_SelectionChanged">
+                    <ComboBoxItem Content="🇦🇿 Bakı"/>
+                    <ComboBoxItem Content="🇬🇧 London"/>
+                    <ComboBoxItem Content="🇫🇷 Paris"/>
+                    <ComboBoxItem Content="🇯🇵 Tokyo"/>
+                    <ComboBoxItem Content="🇺🇸 New York"/>
+                    <ComboBoxItem Content="🇹🇷 İstanbul"/>
+                    <ComboBoxItem Content="🇷🇺 Moskva"/>
+                </ComboBox>
+                <!-- Zoom düymələri -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Margin="0,0,20,0">
+                    <Button Content="🔍 +" 
+                            Command="{Binding ZoomInCommand}"
+                            Width="50" Height="35" Margin="0,0,5,0"
+                            FontSize="16" FontWeight="Bold"
+                            Background="#27AE60" Foreground="White"
+                            BorderThickness="0" Cursor="Hand"/>
+
+                    <Button Content="🔍 −" 
+                            Command="{Binding ZoomOutCommand}"
+                            Width="50" Height="35" Margin="0,0,10,0"
+                            FontSize="16" FontWeight="Bold"
+                            Background="#E74C3C" Foreground="White"
+                            BorderThickness="0" Cursor="Hand"/>
+
+                    <TextBlock Text="{Binding ZoomLevelText}" 
+                               Foreground="White" 
+                               FontSize="14" FontWeight="Bold"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Koordinat məlumatı -->
+                <Border Grid.Column="1" 
+                        Background="#34495E" 
+                        CornerRadius="5" 
+                        Padding="15,8">
+                    <TextBlock Text="{Binding SelectedCoordinateText}" 
+                               Foreground="#ECF0F1" 
+                               FontSize="14" FontWeight="SemiBold"
+                               VerticalAlignment="Center"/>
+                </Border>
+
+                <!-- Action düymələri -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="20,0,0,0">
+                    <Button Content="📋 Kopyala" 
+                            Command="{Binding CopyCoordinateCommand}"
+                            Width="100" Height="35" Margin="0,0,5,0"
+                            FontSize="12" FontWeight="Bold"
+                            Background="#3498DB" Foreground="White"
+                            BorderThickness="0" Cursor="Hand"/>
+
+                    <Button Content="🌍 Google" 
+                            Command="{Binding OpenInGoogleMapsCommand}"
+                            Width="100" Height="35" Margin="0,0,5,0"
+                            FontSize="12" FontWeight="Bold"
+                            Background="#9B59B6" Foreground="White"
+                            BorderThickness="0" Cursor="Hand"/>
+
+                    <Button Content="🗑️ Təmizlə" 
+                            Command="{Binding ClearMarkersCommand}"
+                            Width="90" Height="35"
+                            FontSize="12" FontWeight="Bold"
+                            Background="#E67E22" Foreground="White"
+                            BorderThickness="0" Cursor="Hand"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- XƏRITƏ SAHƏSİ -->
+        <Border Grid.Row="1" Background="#34495E" BorderBrush="#95A5A6" BorderThickness="2">
+            <Grid>
+                <Canvas x:Name="MapCanvas" 
+                        MouseLeftButtonDown="MapCanvas_MouseLeftButtonDown"
+                        Cursor="Cross"
+                        ClipToBounds="True">
+
+                    <!-- Tile-lar buraya əlavə olunacaq (kod ilə) -->
+                    <Canvas x:Name="TileContainer" />
+
+                    <!-- Grid overlay -->
+                    <Canvas Width="{Binding ElementName=MapCanvas, Path=ActualWidth}"
+                            Height="{Binding ElementName=MapCanvas, Path=ActualHeight}">
+                        <Canvas.Background>
+                            <DrawingBrush Viewport="0,0,50,50" 
+                                          ViewportUnits="Absolute" 
+                                          TileMode="Tile"
+                                          Opacity="0.15">
+                                <DrawingBrush.Drawing>
+                                    <GeometryDrawing>
+                                        <GeometryDrawing.Geometry>
+                                            <GeometryGroup>
+                                                <LineGeometry StartPoint="0,0" EndPoint="50,0"/>
+                                                <LineGeometry StartPoint="0,0" EndPoint="0,50"/>
+                                            </GeometryGroup>
+                                        </GeometryDrawing.Geometry>
+                                        <GeometryDrawing.Pen>
+                                            <Pen Brush="#3498DB" Thickness="0.5"/>
+                                        </GeometryDrawing.Pen>
+                                    </GeometryDrawing>
+                                </DrawingBrush.Drawing>
+                            </DrawingBrush>
+                        </Canvas.Background>
+                    </Canvas>
+
+                    <!-- Mərkəz xətləri -->
+                    <Line x:Name="HorizontalLine"
+                          X1="0" X2="1000" 
+                          Stroke="#E74C3C" StrokeThickness="2" 
+                          StrokeDashArray="10,5" Opacity="0.7"/>
+                    <Line x:Name="VerticalLine"
+                          Y1="0" Y2="600"
+                          Stroke="#E74C3C" StrokeThickness="2" 
+                          StrokeDashArray="10,5" Opacity="0.7"/>
+
+                    <!-- Marker-lər -->
+                    <ItemsControl ItemsSource="{Binding MarkerList}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Ellipse Width="12" Height="12" 
+                                         Fill="#E74C3C" 
+                                         Stroke="White" 
+                                         StrokeThickness="3"
+                                         Opacity="0.9">
+                                    <Ellipse.Effect>
+                                        <DropShadowEffect Color="Black" BlurRadius="8" ShadowDepth="2"/>
+                                    </Ellipse.Effect>
+                                    <Ellipse.ToolTip>
+                                        <ToolTip Background="#2C3E50" Foreground="White" Padding="8">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Latitude, StringFormat='📍 Lat: {0:F6}°'}" FontWeight="Bold"/>
+                                                <TextBlock Text="{Binding Longitude, StringFormat='📍 Lng: {0:F6}°'}" FontWeight="Bold"/>
+                                            </StackPanel>
+                                        </ToolTip>
+                                    </Ellipse.ToolTip>
+                                </Ellipse>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                </Canvas>
+
+                <!-- Təlimat overlay -->
+                <Border x:Name="InstructionOverlay"
+                        Background="#DD000000" 
+                        Visibility="Visible">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                        <TextBlock Text="🗺️ Xəritə üzərinə klik edin" 
+                                   Foreground="White" FontSize="28" FontWeight="Bold"
+                                   HorizontalAlignment="Center" Margin="0,0,0,15"
+                                   Effect="{StaticResource TextGlow}"/>
+                        <TextBlock Text="GPS koordinatları avtomatik hesablanacaq" 
+                                   Foreground="#ECF0F1" FontSize="16"
+                                   HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+        <!-- AŞAĞI PANEL -->
+        <Border Grid.Row="2" Background="#34495E" Padding="10,8">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" 
+                           Text="📍 Status:" 
+                           Foreground="#95A5A6" 
+                           FontWeight="Bold"
+                           Margin="0,0,10,0"/>
+
+                <TextBlock Grid.Column="1" 
+                           Text="{Binding StatusText}" 
+                           Foreground="#ECF0F1"
+                           FontWeight="SemiBold"/>
+
+                <TextBlock Grid.Column="2" 
+                           Text="Mercator Proyeksiyası" 
+                           Foreground="#7F8C8D" 
+                           FontSize="11"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
